@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex,nofollow">
     <title>PFL Exposure Tracker</title>
     <link rel="stylesheet" href="stopwatch_v2.css?v=1fff7384c54e">
-    <script src="stopwatch_v2.js?v=54bcee3f068e" defer></script>
+    <script src="stopwatch_v2.js?v=1db348b6bc31" defer></script>
 </head>
 <body>
     <a class="skip-link" href="#timerWorkspace">Skip to timers</a>
@@ -116,7 +116,7 @@
 
             <div class="workflow-note" id="workflowNote" role="status" aria-live="polite">
                 <span class="note-icon" aria-hidden="true">i</span>
-                <p><strong>Independent timers with a 100% limit.</strong> Either timer can be stopped on its own. If on-screen reaches 100% while total eligible is paused, total eligible starts automatically and both continue together.</p>
+                <p><strong id="timerModeTitle">Independent timers with a 100% limit.</strong> <span id="timerModeDescription">Either timer can be stopped on its own. If On-screen reaches 100% while Total eligible is paused, Total eligible starts automatically and both continue together.</span></p>
             </div>
 
             <section class="results-section" aria-labelledby="resultsHeading">
@@ -318,6 +318,12 @@
                 <button class="icon-button close-button" value="cancel" aria-label="Close" type="submit">&times;</button>
             </header>
             <div class="dialog-body">
+                <section class="settings-section">
+                    <div class="setting-title">
+                        <div><h3>Timer behavior</h3><p id="thomasStyleHelp">Starting On-screen also starts Total eligible. Stopping Total eligible also stops On-screen.</p></div>
+                        <label class="switch"><input id="thomasStyleInput" type="checkbox" aria-describedby="thomasStyleHelp"><span></span><b>Thomas Style</b></label>
+                    </div>
+                </section>
                 <section class="settings-section">
                     <h3>Exposure alerts</h3>
                     <p class="form-help">Rows are color-coded for reference, but only the weighted event total determines whether the exposure requirement is met. When the event total is under the minimum, the warning percentage becomes the next-fight recovery pace.</p>

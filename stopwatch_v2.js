@@ -51,6 +51,8 @@
         exposureMeterFill: $("exposureMeterFill"),
         exposureMeterMarker: $("exposureMeterMarker"),
         workflowNote: $("workflowNote"),
+        timerModeTitle: $("timerModeTitle"),
+        timerModeDescription: $("timerModeDescription"),
         resultsBody: $("resultsBody"),
         emptyResults: $("emptyResults"),
         summaryHero: $("summaryHero"),
@@ -104,6 +106,7 @@
         requiredExposureInput: $("requiredExposureInput"),
         warningExposureInput: $("warningExposureInput"),
         thresholdSettingsError: $("thresholdSettingsError"),
+        thomasStyleInput: $("thomasStyleInput"),
         autoSyncInput: $("autoSyncInput"),
         appsScriptUrlInput: $("appsScriptUrlInput"),
         syncKeyInput: $("syncKeyInput"),
@@ -206,6 +209,7 @@
                 appsScriptUrl: "",
                 syncKey: "",
                 autoSync: true,
+                thomasStyle: false,
                 requiredExposurePercent: DEFAULT_REQUIRED_EXPOSURE_PERCENT,
                 warningExposurePercent: DEFAULT_WARNING_EXPOSURE_PERCENT
             },
@@ -306,6 +310,7 @@
                 appsScriptUrl: cleanText(settings.appsScriptUrl),
                 syncKey: cleanText(settings.syncKey),
                 autoSync: settings.autoSync !== false,
+                thomasStyle: settings.thomasStyle === true,
                 requiredExposurePercent: thresholds.requiredExposurePercent,
                 warningExposurePercent: thresholds.warningExposurePercent
             },
@@ -533,6 +538,11 @@
     function startVisible() {
         if (!ensureActiveFight() || runtime.visibleRunning) return;
         const at = performance.now();
+        if (state.settings.thomasStyle && !runtime.totalRunning) {
+            runtime.totalStartedAt = at;
+            runtime.totalRunning = true;
+            state.recovery.totalWasRunning = true;
+        }
         runtime.visibleStartedAt = at;
         runtime.visibleRunning = true;
         const totalAutoStarted = enforceExposureLimit(at);
@@ -572,7 +582,7 @@
 
     function stopTotal() {
         if (!runtime.totalRunning) return;
-        checkpointRuntime({ stopTotal: true });
+        checkpointRuntime({ stopTotal: true, stopVisible: state.settings.thomasStyle });
         persistState({ checkpoint: false });
         renderAll();
     }
@@ -1047,12 +1057,23 @@
         renderHeader();
         renderFightList();
         renderCurrentFight();
+        renderTimerMode();
         renderResults();
         renderIssues();
         renderLive();
         renderSummary(getActiveFight() ? getRuntimeValues() : null);
         lastSummaryRender = performance.now();
         updateOpenSheetLink();
+    }
+
+    function renderTimerMode() {
+        if (state.settings.thomasStyle) {
+            els.timerModeTitle.textContent = "Thomas Style is on.";
+            els.timerModeDescription.textContent = "Starting On-screen also starts Total eligible, and stopping Total eligible stops On-screen. The 100% exposure limit remains active.";
+            return;
+        }
+        els.timerModeTitle.textContent = "Independent timers with a 100% limit.";
+        els.timerModeDescription.textContent = "Either timer can be stopped on its own. If On-screen reaches 100% while Total eligible is paused, Total eligible starts automatically and both continue together.";
     }
 
     function splitMatchup(label) {
@@ -2066,6 +2087,7 @@
         els.requiredExposureInput.value = String(state.settings.requiredExposurePercent);
         els.warningExposureInput.value = String(state.settings.warningExposurePercent);
         els.thresholdSettingsError.textContent = "";
+        els.thomasStyleInput.checked = state.settings.thomasStyle;
         els.autoSyncInput.checked = state.settings.autoSync;
         els.appsScriptUrlInput.value = state.settings.appsScriptUrl;
         els.syncKeyInput.value = state.settings.syncKey;
@@ -2098,13 +2120,24 @@
         const endpointChanged = endpoint !== state.settings.appsScriptUrl;
         const syncKey = cleanText(els.syncKeyInput.value);
         const connectionChanged = endpointChanged || syncKey !== state.settings.syncKey;
+        const thomasStyle = els.thomasStyleInput.checked;
         const thresholdsChanged = requiredExposurePercent !== state.settings.requiredExposurePercent
             || warningExposurePercent !== state.settings.warningExposurePercent;
         state.settings.appsScriptUrl = endpoint;
         state.settings.syncKey = syncKey;
         state.settings.autoSync = els.autoSyncInput.checked;
+        state.settings.thomasStyle = thomasStyle;
         state.settings.requiredExposurePercent = requiredExposurePercent;
         state.settings.warningExposurePercent = warningExposurePercent;
+        let thomasStyleStartedTotal = false;
+        if (thomasStyle && runtime.visibleRunning && !runtime.totalRunning) {
+            const at = performance.now();
+            runtime.totalStartedAt = at;
+            runtime.totalRunning = true;
+            state.recovery.totalWasRunning = true;
+            state.recovery.checkpointAt = nowIso();
+            thomasStyleStartedTotal = true;
+        }
         if (connectionChanged) {
             pflEventsCache = { today: "", fetchedAt: 0, events: [] };
             pflEventsRequestId += 1;
@@ -2129,7 +2162,9 @@
         persistState();
         renderAll();
         if (endpoint && state.settings.autoSync) scheduleSync();
-        toast(endpoint ? "Settings saved and exposure alerts updated." : "Settings saved in local-only mode.", "success");
+        toast(thomasStyleStartedTotal
+            ? "Thomas Style enabled. Total eligible started with the running On-screen timer."
+            : (endpoint ? "Settings saved." : "Settings saved in local-only mode."), "success");
         return true;
     }
 
