@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#07111f">
+    <meta name="description" content="PFL fight exposure stopwatch, reporting, and Google Sheets synchronization.">
+    <meta name="robots" content="noindex,nofollow">
+    <title>PFL Exposure Tracker</title>
+    <link rel="stylesheet" href="stopwatch_v2.css?v=1fff7384c54e">
+    <script src="stopwatch_v2.js?v=2aea4c9bd2b3" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#timerWorkspace">Skip to timers</a>
+
+    <header class="app-header">
+        <div class="brand-lockup" aria-label="PFL Exposure Tracker">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div>
+                <span class="eyebrow">Production measurement</span>
+                <strong>PFL Exposure Tracker</strong>
+            </div>
+        </div>
+
+        <div class="event-heading">
+            <span id="eventKicker" class="eyebrow">No event configured</span>
+            <h1 id="eventTitle">Set up an event to begin</h1>
+        </div>
+
+        <div class="header-actions">
+            <div class="save-indicator" id="saveIndicator" role="status" aria-live="polite">
+                <span class="status-dot local"></span>
+                <span><b>Saved locally</b><small id="lastSavedText">Waiting for changes</small></span>
+            </div>
+            <div class="save-indicator" id="syncIndicator" role="status" aria-live="polite">
+                <span class="status-dot unconfigured" id="syncDot"></span>
+                <span><b id="syncStatusText">Sheets not linked</b><small id="syncDetailText">Local mode</small></span>
+            </div>
+            <button class="icon-button" id="settingsButton" type="button" aria-label="Open settings" title="Settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25A3.75 3.75 0 1 0 12 15.75 3.75 3.75 0 0 0 12 8.25Zm9 3.75-2.1-1.05a7.2 7.2 0 0 0-.55-1.31l.74-2.23-2.5-2.5-2.23.74a7.2 7.2 0 0 0-1.31-.55L12 3H8.46l-1.05 2.1a7.2 7.2 0 0 0-1.31.55l-2.23-.74-2.5 2.5.74 2.23a7.2 7.2 0 0 0-.55 1.31L.5 12l1.06 1.05c.13.46.31.9.55 1.31l-.74 2.23 2.5 2.5 2.23-.74c.41.24.85.42 1.31.55L8.46 21H12l1.05-2.1c.46-.13.9-.31 1.31-.55l2.23.74 2.5-2.5-.74-2.23c.24-.41.42-.85.55-1.31L21 12Z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="app-shell">
+        <aside class="fight-panel" aria-label="Fight card">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">Match card</span>
+                    <h2>Fights</h2>
+                </div>
+                <button class="small-button" id="matchCardButton" type="button">Browse</button>
+            </div>
+
+            <div class="card-progress" aria-label="Event completion">
+                <div><span id="completedCount">0 of 0 saved</span><strong id="completionPercent">0%</strong></div>
+                <div class="progress-track"><span id="completionBar"></span></div>
+            </div>
+
+            <nav id="fightList" class="fight-list" aria-label="Select a fight"></nav>
+
+            <button class="add-fight-button" id="quickAddFightButton" type="button">
+                <span aria-hidden="true">+</span> Add or import fights
+            </button>
+        </aside>
+
+        <section class="tracker-panel" id="timerWorkspace" aria-label="Exposure stopwatch">
+            <div class="current-fight-bar">
+                <button class="round-button" id="previousFightButton" type="button" aria-label="Previous fight">&#8592;</button>
+                <div>
+                    <span class="eyebrow" id="fightPosition">Select a fight</span>
+                    <h2 id="currentFightTitle">No fight selected</h2>
+                    <p id="trackedElementLabel">Partner: Cloudbet</p>
+                </div>
+                <button class="round-button" id="nextFightButton" type="button" aria-label="Next fight">&#8594;</button>
+            </div>
+
+            <div class="timer-grid">
+                <button class="metric-card total-card" id="totalTimerButton" type="button" aria-describedby="totalTimerHint">
+                    <span class="metric-topline"><span>Total eligible</span><span class="run-state" id="totalRunState">Paused</span></span>
+                    <strong id="totalTimer" class="timer-value">00:00.00</strong>
+                    <span class="metric-footer" id="totalTimerHint"><kbd>1</kbd> Toggle total timer</span>
+                </button>
+
+                <button class="metric-card visible-card" id="visibleTimerButton" type="button" aria-describedby="visibleTimerHint">
+                    <span class="metric-topline"><span>On-screen</span><span class="run-state" id="visibleRunState">Paused</span></span>
+                    <strong id="visibleTimer" class="timer-value">00:00.00</strong>
+                    <span class="metric-footer" id="visibleTimerHint"><kbd>2</kbd> Toggle on-screen timer</span>
+                </button>
+
+                <article class="metric-card missing-card">
+                    <span class="metric-topline"><span>Not visible</span><span class="run-state derived">Auto</span></span>
+                    <strong id="missingTimer" class="timer-value">00:00.00</strong>
+                    <span class="metric-footer">Total minus on-screen</span>
+                </article>
+
+                <article class="metric-card exposure-card" id="exposureCard" data-exposure-level="neutral">
+                    <span class="metric-topline"><span>Exposure</span><span class="run-state derived" id="liveExposureStatus" role="status">Not measured</span></span>
+                    <strong id="exposurePercent" class="timer-value">0.0%</strong>
+                    <span class="metric-footer" id="exposureFraction">0.00 / 0.00 seconds</span>
+                </article>
+            </div>
+
+            <div class="exposure-meter" id="exposureMeter" data-exposure-level="neutral" aria-hidden="true">
+                <span id="exposureMeterFill"></span>
+                <i id="exposureMeterMarker"></i>
+            </div>
+
+            <div class="primary-controls" aria-label="Timer controls">
+                <button class="control-button primary" id="startBothButton" type="button"><kbd>W</kbd><span>Start both</span></button>
+                <button class="control-button" id="stopBothButton" type="button"><kbd>Q</kbd><span>Stop all</span></button>
+                <button class="control-button" id="resetDraftButton" type="button"><kbd>R</kbd><span>Reset draft</span></button>
+                <button class="control-button save" id="saveFightButton" type="button"><kbd>C</kbd><span>Save fight</span></button>
+                <button class="control-button next" id="saveNextButton" type="button"><kbd>⇧C</kbd><span>Save &amp; next</span></button>
+            </div>
+
+            <div class="workflow-note" id="workflowNote" role="status" aria-live="polite">
+                <span class="note-icon" aria-hidden="true">i</span>
+                <p><strong>100% exposure limit.</strong> On-screen can run independently while it is below total eligible. At 100%, total eligible starts automatically and both timers continue together.</p>
+            </div>
+
+            <section class="results-section" aria-labelledby="resultsHeading">
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Editable records</span>
+                        <h2 id="resultsHeading">Fight results</h2>
+                    </div>
+                    <div class="section-actions">
+                        <button class="small-button" id="copyReportButton" type="button">Copy table</button>
+                        <button class="small-button" id="downloadCsvButton" type="button">Download CSV</button>
+                        <button class="small-button accent" id="reportButton" type="button">View report</button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">#</th>
+                                <th scope="col">Fight</th>
+                                <th scope="col">On-screen</th>
+                                <th scope="col">Not visible</th>
+                                <th scope="col">Total</th>
+                                <th scope="col">Exposure</th>
+                                <th scope="col">Status</th>
+                                <th scope="col"><span class="sr-only">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsBody"></tbody>
+                    </table>
+                    <div class="empty-table" id="emptyResults">
+                        <strong>No fights on the card yet</strong>
+                        <span>Import a PFL event or paste a match card to start tracking.</span>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <aside class="summary-panel" aria-label="Event summary">
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">Weighted totals</span>
+                    <h2>Event summary</h2>
+                </div>
+            </div>
+
+            <div class="summary-hero" id="summaryHero" data-exposure-level="neutral">
+                <span>Exposure so far</span>
+                <strong id="overallExposure">0.0%</strong>
+                <small class="summary-exposure-status" id="overallExposureStatus" role="status">Not measured</small>
+                <div class="summary-ring" id="summaryRing" aria-hidden="true"><span></span></div>
+            </div>
+
+            <dl class="summary-stats">
+                <div><dt>On-screen</dt><dd id="summaryVisible">00:00.00</dd></div>
+                <div><dt>Not visible</dt><dd id="summaryMissing">00:00.00</dd></div>
+                <div><dt>Total eligible</dt><dd id="summaryTotal">00:00.00</dd></div>
+                <div class="pace-stat"><dt>Minimum pace balance</dt><dd id="paceBalanceValue">—</dd></div>
+                <div class="pace-stat recovery-stat" id="paceRecoveryRow" hidden>
+                    <dt id="paceRecoveryLabel">Next Fight Requirements</dt>
+                    <dd><span id="paceRecoveryValue">—</span><small id="paceRecoveryDetail"></small></dd>
+                </div>
+            </dl>
+
+            <section class="issues-card" aria-labelledby="issuesHeading">
+                <div class="issues-heading">
+                    <div><span class="eyebrow">Production notes</span><h3 id="issuesHeading">Issues</h3></div>
+                    <button class="round-button small" id="addIssueButton" type="button" aria-label="Add issue">+</button>
+                </div>
+                <div id="issuesList" class="issues-list"></div>
+                <p id="emptyIssues" class="empty-copy">No issues logged.</p>
+            </section>
+
+            <div class="backup-actions">
+                <button class="text-button" id="backupButton" type="button">Download backup</button>
+                <button class="text-button" id="restoreButton" type="button">Restore backup</button>
+                <input id="restoreFileInput" type="file" accept="application/json,.json" hidden>
+            </div>
+        </aside>
+    </main>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+    <dialog id="matchCardDialog" class="app-dialog wide-dialog">
+        <form method="dialog" class="dialog-shell" id="matchCardForm">
+            <header class="dialog-header">
+                <div><span class="eyebrow">Event setup</span><h2>Event &amp; match card</h2></div>
+                <button class="icon-button close-button" value="cancel" aria-label="Close" type="submit">&times;</button>
+            </header>
+            <div class="dialog-body">
+                <div class="form-grid event-fields">
+                    <label><span>Event name</span><input id="eventNameInput" name="eventName" autocomplete="off" placeholder="PFL San Diego"></label>
+                    <label><span>Event date</span><input id="eventDateInput" name="eventDate" type="date"></label>
+                    <label><span>Venue</span><input id="eventVenueInput" name="eventVenue" autocomplete="off" placeholder="Pechanga Arena"></label>
+                    <label><span>Partner</span><input id="elementNameInput" name="elementName" autocomplete="off" placeholder="Cloudbet"></label>
+                </div>
+
+                <div class="import-layout">
+                    <section class="import-card pfl-browser-card">
+                        <div class="pfl-browser-heading">
+                            <div><span class="eyebrow">Official schedule</span><h3 id="pflEventBrowserHeading">Choose a PFL event</h3></div>
+                            <button class="small-button" id="refreshPflEventsButton" type="button">Refresh</button>
+                        </div>
+                        <p>Shows yesterday, today, and upcoming events from the official PFL schedule. Choose one to fill the event details and match card.</p>
+                        <p class="pfl-browser-status" id="pflEventBrowserStatus" role="status" aria-live="polite">Connect the Google Apps Script bridge in Settings to browse events.</p>
+                        <div class="pfl-event-browser" id="pflEventBrowser" role="region" aria-labelledby="pflEventBrowserHeading"></div>
+                        <details class="manual-import">
+                            <summary>Use an official event URL instead</summary>
+                            <label class="stacked-label"><span>PFL event URL</span><input id="pflUrlInput" type="url" placeholder="https://pflmma.com/event/..."></label>
+                            <button class="secondary-button full" id="pullPflButton" type="button">Pull match card</button>
+                        </details>
+                    </section>
+
+                    <section class="import-card">
+                        <span class="eyebrow">Paste or file</span>
+                        <h3>Import any card</h3>
+                        <p>Use one matchup per line, such as “Fighter A vs Fighter B,” or choose a CSV, JSON, or text file.</p>
+                        <textarea id="fightPasteInput" rows="7" placeholder="Cobey Fehr vs Daniel Bzdigian&#10;Shannon Clark vs Ilara Joanne"></textarea>
+                        <div class="split-actions">
+                            <label class="secondary-button file-button">Choose file<input id="matchCardFileInput" type="file" accept=".csv,.json,.txt,text/csv,text/plain,application/json" hidden></label>
+                            <button class="secondary-button" id="parsePastedButton" type="button">Use pasted card</button>
+                        </div>
+                    </section>
+                </div>
+
+                <section class="card-editor" aria-labelledby="cardEditorHeading">
+                    <div class="card-editor-heading">
+                        <div><span class="eyebrow">Card order</span><h3 id="cardEditorHeading">Current fights</h3></div>
+                        <div class="split-actions compact">
+                            <button class="small-button" id="reverseCardButton" type="button">Reverse order</button>
+                            <button class="small-button" id="addBlankFightButton" type="button">Add fight</button>
+                        </div>
+                    </div>
+                    <div id="cardEditorList" class="card-editor-list"></div>
+                </section>
+            </div>
+            <footer class="dialog-footer">
+                <button class="secondary-button" value="cancel" type="submit">Cancel</button>
+                <button class="primary-button" id="saveMatchCardButton" value="default" type="submit">Save event &amp; card</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <dialog id="editFightDialog" class="app-dialog">
+        <form method="dialog" class="dialog-shell" id="editFightForm">
+            <header class="dialog-header">
+                <div><span class="eyebrow">Correct a record</span><h2 id="editFightTitle">Edit fight times</h2></div>
+                <button class="icon-button close-button" value="cancel" aria-label="Close" type="submit">&times;</button>
+            </header>
+            <div class="dialog-body">
+                <p class="form-help">Enter seconds or a clock value such as <code>4:21.25</code>. On-screen cannot exceed total eligible; exposure and missing time recalculate automatically.</p>
+                <div class="form-grid">
+                    <label><span>Total eligible time</span><input id="editTotalInput" inputmode="decimal" autocomplete="off" required></label>
+                    <label><span>On-screen time</span><input id="editVisibleInput" inputmode="decimal" autocomplete="off" required></label>
+                </div>
+                <label class="stacked-label"><span>Notes</span><textarea id="editNotesInput" rows="4" placeholder="Optional production note"></textarea></label>
+                <div class="edit-preview">
+                    <div><span>Not visible</span><strong id="editMissingPreview">00:00.00</strong></div>
+                    <div><span>Exposure</span><strong id="editExposurePreview">0.0%</strong></div>
+                </div>
+                <p class="form-error" id="editFightError" role="alert"></p>
+            </div>
+            <footer class="dialog-footer danger-split">
+                <button class="danger-button" id="clearFightButton" type="button">Clear measurement</button>
+                <span></span>
+                <button class="secondary-button" value="cancel" type="submit">Cancel</button>
+                <button class="primary-button" id="saveEditButton" value="default" type="submit">Save changes</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <dialog id="issueDialog" class="app-dialog">
+        <form method="dialog" class="dialog-shell" id="issueForm">
+            <header class="dialog-header">
+                <div><span class="eyebrow">Production note</span><h2 id="issueDialogTitle">Add issue</h2></div>
+                <button class="icon-button close-button" value="cancel" aria-label="Close" type="submit" formnovalidate>&times;</button>
+            </header>
+            <div class="dialog-body">
+                <label class="stacked-label"><span>Issue</span><textarea id="issueTextInput" rows="6" required placeholder="Describe the issue and any useful timecode or camera reference"></textarea></label>
+                <label class="issue-attachment">
+                    <input id="issueAttachFightInput" type="checkbox">
+                    <span><strong>Attach to current fight</strong><small id="issueAttachFightLabel">Select a fight first to enable this option.</small></span>
+                </label>
+            </div>
+            <footer class="dialog-footer danger-split">
+                <button class="danger-button" id="deleteIssueButton" type="button">Delete</button>
+                <span></span>
+                <button class="secondary-button" value="cancel" type="submit" formnovalidate>Cancel</button>
+                <button class="primary-button" id="saveIssueButton" value="default" type="submit">Save issue</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <dialog id="settingsDialog" class="app-dialog">
+        <form method="dialog" class="dialog-shell" id="settingsForm">
+            <header class="dialog-header">
+                <div><span class="eyebrow">Tracking, connections &amp; safety</span><h2>Settings</h2></div>
+                <button class="icon-button close-button" value="cancel" aria-label="Close" type="submit">&times;</button>
+            </header>
+            <div class="dialog-body">
+                <section class="settings-section">
+                    <h3>Exposure alerts</h3>
+                    <p class="form-help">Rows are color-coded for reference, but only the weighted event total determines whether the exposure requirement is met. When the event total is under the minimum, the warning percentage becomes the next-fight recovery pace.</p>
+                    <div class="form-grid threshold-input-grid">
+                        <label><span>Required minimum (%)</span><input id="requiredExposureInput" type="number" inputmode="decimal" min="0.1" max="99.9" step="0.1" required></label>
+                        <label><span>Warning / recovery pace (%)</span><input id="warningExposureInput" type="number" inputmode="decimal" min="0.2" max="100" step="0.1" required></label>
+                    </div>
+                    <div class="threshold-legend" aria-label="Exposure alert levels">
+                        <span class="threshold-chip critical">Under minimum</span>
+                        <span class="threshold-chip warning">Warning</span>
+                        <span class="threshold-chip good">On target</span>
+                    </div>
+                    <p class="form-error" id="thresholdSettingsError" role="alert"></p>
+                </section>
+                <section class="settings-section">
+                    <div class="setting-title"><div><h3>Google Sheets live sync</h3><p>Each completed save or edit sends the full event snapshot to your private Apps Script bridge.</p></div><label class="switch"><input id="autoSyncInput" type="checkbox"><span></span><b>Auto-sync</b></label></div>
+                    <label class="stacked-label"><span>Apps Script web app URL</span><input id="appsScriptUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+                    <label class="stacked-label"><span>Sync key</span><input id="syncKeyInput" type="password" autocomplete="new-password" placeholder="Same key as google_apps_script.gs"></label>
+                    <div class="split-actions">
+                        <button class="secondary-button" id="testConnectionButton" type="button">Test connection</button>
+                        <button class="secondary-button" id="syncNowButton" type="button">Sync now</button>
+                        <a class="secondary-button link-button disabled" id="openSheetLink" href="#" target="_blank" rel="noopener">Open Sheet</a>
+                    </div>
+                    <p class="connection-result" id="connectionResult" role="status"></p>
+                </section>
+                <section class="settings-section">
+                    <h3>Session identity</h3>
+                    <p class="form-help">Used to update the same report instead of creating duplicates.</p>
+                    <div class="session-id-row"><code id="sessionIdText"></code><button class="small-button" id="copySessionIdButton" type="button">Copy</button></div>
+                </section>
+                <section class="settings-section danger-zone">
+                    <h3>Start over</h3>
+                    <p>Deletes this browser’s event, match card, measurements, and notes. Download a backup first if needed.</p>
+                    <button class="danger-button" id="deleteSessionButton" type="button">Delete local session</button>
+                </section>
+            </div>
+            <footer class="dialog-footer">
+                <button class="secondary-button" value="cancel" type="submit">Cancel</button>
+                <button class="primary-button" id="saveSettingsButton" value="default" type="submit">Save settings</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <dialog id="reportDialog" class="app-dialog report-dialog">
+        <div class="dialog-shell report-shell">
+            <header class="dialog-header no-print">
+                <div><span class="eyebrow">Finished output</span><h2>Exposure report</h2></div>
+                <div class="split-actions compact">
+                    <button class="secondary-button" id="printReportButton" type="button" title="Download the PDF and upload the same file to the configured Google Drive folder">Save PDF + Drive</button>
+                    <button class="icon-button close-button" id="closeReportButton" aria-label="Close" type="button">&times;</button>
+                </div>
+            </header>
+            <div id="reportContent" class="report-content"></div>
+        </div>
+    </dialog>
+
+    <noscript>This tracker requires JavaScript to time and save measurements.</noscript>
+</body>
+</html>

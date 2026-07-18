@@ -1,0 +1,31 @@
+# Local entry point; GitHub Pages uses index.html.
+stopwatch_v2.html
+
+# Google backend configuration must never be published with live credentials.
+google_apps_script.gs
+.env
+.env.*
+
+# Event data, reports, exports, and local working copies.
+*.pdf
+*.xlsx
+*.xls
+*.csv
+*_Tracker_Backup.json
+backup_app/
+????????-????-????-????-????????????
+
+# Logos are not used by the current hosted interface or report.
+PFL_Logo.png
+TGI_Logo.png
+
+# Local tooling and operating-system files.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db
