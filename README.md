@@ -25,13 +25,13 @@ Refreshing the same event preserves its measured bouts. Choosing a different off
 
 ## Timing model and hotkeys
 
-`Total eligible` is the full window in which the partner should appear. `On-screen` can run independently while it is below total eligible. When it reaches the 100% boundary, total eligible starts automatically and both timers advance together, so a fight and the event total never exceed 100% exposure. `Not visible` is total minus on-screen.
+`Total eligible` is the full window in which the partner should appear. The Total eligible and On-screen controls start and stop independently. If On-screen reaches the 100% boundary while Total eligible is paused, Total eligible starts automatically and both timers advance together, so a fight and the event total never exceed 100% exposure. `Not visible` is total minus on-screen.
 
 | Key | Action |
 | --- | --- |
 | `W` | Start total and on-screen together |
 | `Q` | Stop all timers |
-| `1` | Toggle total; stopping it also stops on-screen |
+| `1` | Toggle total eligible independently |
 | `2` | Toggle on-screen; total starts automatically at the 100% boundary |
 | `R` | Reset the selected fight after confirmation |
 | `C` | Stop and save the selected fight |

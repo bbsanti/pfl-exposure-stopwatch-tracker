@@ -456,12 +456,8 @@
         runtime.visibleMs = values.visibleMs;
         runtime.totalStartedAt = at;
         runtime.visibleStartedAt = at;
-        if (stopTotal) {
-            runtime.totalRunning = false;
-            runtime.visibleRunning = false;
-        } else if (stopVisible) {
-            runtime.visibleRunning = false;
-        }
+        if (stopTotal) runtime.totalRunning = false;
+        if (stopVisible) runtime.visibleRunning = false;
         state.recovery.totalWasRunning = runtime.totalRunning;
         state.recovery.visibleWasRunning = runtime.visibleRunning;
         state.recovery.checkpointAt = nowIso();
@@ -514,7 +510,7 @@
         const next = state.fights.find((fight) => fight.id === fightId);
         if (!next) return;
         const wasRunning = runtime.totalRunning || runtime.visibleRunning;
-        checkpointRuntime({ stopTotal: true });
+        checkpointRuntime({ stopTotal: true, stopVisible: true });
         state.activeFightId = next.id;
         runtime = makeRuntime(next.id);
         persistState({ checkpoint: false });
@@ -575,14 +571,17 @@
     }
 
     function stopTotal() {
-        if (!runtime.totalRunning && !runtime.visibleRunning) return;
+        if (!runtime.totalRunning) return;
         checkpointRuntime({ stopTotal: true });
         persistState({ checkpoint: false });
         renderAll();
     }
 
     function stopAll() {
-        stopTotal();
+        if (!runtime.totalRunning && !runtime.visibleRunning) return;
+        checkpointRuntime({ stopTotal: true, stopVisible: true });
+        persistState({ checkpoint: false });
+        renderAll();
     }
 
     function toggleTotal() {
@@ -633,7 +632,7 @@
             ensureActiveFight();
             return;
         }
-        checkpointRuntime({ stopTotal: true });
+        checkpointRuntime({ stopTotal: true, stopVisible: true });
         if (fight.totalMs <= 0) {
             persistState({ checkpoint: false });
             renderAll();
@@ -1138,7 +1137,7 @@
 
     function openMatchCard() {
         if (runtime.totalRunning || runtime.visibleRunning) {
-            checkpointRuntime({ stopTotal: true });
+            checkpointRuntime({ stopTotal: true, stopVisible: true });
             persistState({ checkpoint: false });
             toast("Timers paused while editing the match card.", "warning");
         }
@@ -2540,7 +2539,7 @@
             const parsed = JSON.parse(await file.text());
             if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.fights)) throw new Error("This is not a tracker backup");
             if (!window.confirm(`Replace the current local session with the backup “${cleanText(parsed.event && parsed.event.name) || "Untitled event"}”?`)) return;
-            checkpointRuntime({ stopTotal: true });
+            checkpointRuntime({ stopTotal: true, stopVisible: true });
             const currentKey = state.settings.syncKey;
             const currentThresholds = {
                 requiredExposurePercent: state.settings.requiredExposurePercent,
