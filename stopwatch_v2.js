@@ -2811,7 +2811,11 @@
         if (!state.fights.length && !state.event.name) {
             window.setTimeout(openMatchCard, 450);
         }
-        if (state.settings.appsScriptUrl && state.sync.status === "pending" && navigator.onLine && state.settings.autoSync) {
+        // Only sync on load once the session holds something worth a report. The bridge
+        // now ships preconfigured, so without this an empty first visit would create an
+        // Undated_PFL_Event workbook before the operator picks a card.
+        const hasSyncableContent = Boolean(state.fights.length || state.event.name);
+        if (state.settings.appsScriptUrl && state.sync.status === "pending" && navigator.onLine && state.settings.autoSync && hasSyncableContent) {
             scheduleSync({ immediate: true });
         }
     }
