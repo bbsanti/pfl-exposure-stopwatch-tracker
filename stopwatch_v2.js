@@ -17,8 +17,8 @@
     const AUTOSAVE_INTERVAL_MS = 1000;
     const SYNC_DEBOUNCE_MS = 650;
     const MAX_PDF_UPLOAD_BYTES = 5 * 1024 * 1024;
-    const DEFAULT_REQUIRED_EXPOSURE_PERCENT = 50;
-    const DEFAULT_WARNING_EXPOSURE_PERCENT = 80;
+    const DEFAULT_REQUIRED_EXPOSURE_PERCENT = 65;
+    const DEFAULT_WARNING_EXPOSURE_PERCENT = 72;
 
     const $ = (id) => document.getElementById(id);
     const els = {
