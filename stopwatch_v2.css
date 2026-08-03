@@ -1895,6 +1895,56 @@ code {
     text-overflow: ellipsis;
 }
 
+.session-id-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 52vh;
+    overflow-y: auto;
+}
+
+.history-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 10px;
+}
+
+.history-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.history-meta span {
+    font-size: 0.82rem;
+    opacity: 0.75;
+}
+
+.history-times {
+    font-variant-numeric: tabular-nums;
+}
+
+.history-row button {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 560px) {
+    .history-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
 .danger-zone {
     padding: 14px;
     border: 1px solid rgba(239, 51, 64, 0.22) !important;

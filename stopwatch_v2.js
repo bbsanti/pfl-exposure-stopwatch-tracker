@@ -25,6 +25,20 @@
     const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxBQyubalDVthVErzb37bHmTz-B1Aew05Lv3hUDSWCTJvbWTg0FK4LrZ7SF5pIwUOITwQ/exec";
     const DEFAULT_SYNC_KEY = "PFL2021!PFL2021!";
     const DEFAULT_THOMAS_STYLE = true;
+    const MAX_FIGHT_LOG_ENTRIES = 200;
+    const FIGHT_LOG_LABELS = {
+        startTotal: "Started total eligible",
+        startVisible: "Started on-screen",
+        startBoth: "Started both timers",
+        autoTotal: "Total started at 100% boundary",
+        stopTotal: "Stopped total eligible",
+        stopVisible: "Stopped on-screen",
+        stopAll: "Stopped all timers",
+        save: "Saved fight",
+        reset: "Reset fight",
+        edit: "Edited times manually",
+        rewind: "Set back to an earlier press"
+    };
 
     const $ = (id) => document.getElementById(id);
     const els = {
@@ -118,6 +132,13 @@
         syncKeyInput: $("syncKeyInput"),
         connectionResult: $("connectionResult"),
         sessionIdText: $("sessionIdText"),
+        resumeSessionInput: $("resumeSessionInput"),
+        resumeSessionButton: $("resumeSessionButton"),
+        resumeSessionResult: $("resumeSessionResult"),
+        fightHistoryButton: $("fightHistoryButton"),
+        fightHistoryDialog: $("fightHistoryDialog"),
+        fightHistoryTitle: $("fightHistoryTitle"),
+        fightHistoryList: $("fightHistoryList"),
         openSheetLink: $("openSheetLink"),
         reportDialog: $("reportDialog"),
         reportContent: $("reportContent"),
@@ -262,9 +283,48 @@
             totalMs,
             visibleMs,
             notes: cleanText(raw && raw.notes, true),
+            log: normalizeFightLog(raw && raw.log),
             updatedAt: repairedExposure ? nowIso() : cleanText(raw && raw.updatedAt),
             revision: (Number.isFinite(Number(raw && raw.revision)) ? Number(raw.revision) : 0) + (repairedExposure ? 1 : 0)
         };
+    }
+
+    function normalizeFightLog(raw) {
+        if (!Array.isArray(raw)) return [];
+        const entries = raw
+            .map((item) => {
+                const at = cleanText(item && item.at);
+                const action = cleanText(item && item.action);
+                if (!at || !FIGHT_LOG_LABELS[action]) return null;
+                const timing = constrainedTiming(finiteNonNegative(item.totalMs), finiteNonNegative(item.visibleMs));
+                return {
+                    id: cleanText(item && item.id) || newId("log"),
+                    at,
+                    action,
+                    totalMs: timing.totalMs,
+                    visibleMs: timing.visibleMs
+                };
+            })
+            .filter(Boolean);
+        return entries.length > MAX_FIGHT_LOG_ENTRIES ? entries.slice(-MAX_FIGHT_LOG_ENTRIES) : entries;
+    }
+
+    // Captures what the fight had accumulated at the instant of a press, so a run that
+    // was left going by accident can be set back to the last deliberate press.
+    function logFightAction(fight, action) {
+        if (!fight || !FIGHT_LOG_LABELS[action]) return;
+        if (!Array.isArray(fight.log)) fight.log = [];
+        const timing = constrainedTiming(fight.totalMs, fight.visibleMs);
+        fight.log.push({
+            id: newId("log"),
+            at: nowIso(),
+            action,
+            totalMs: timing.totalMs,
+            visibleMs: timing.visibleMs
+        });
+        if (fight.log.length > MAX_FIGHT_LOG_ENTRIES) {
+            fight.log.splice(0, fight.log.length - MAX_FIGHT_LOG_ENTRIES);
+        }
     }
 
     function normalizeIssue(raw) {
@@ -536,6 +596,7 @@
         runtime.totalRunning = true;
         state.recovery.totalWasRunning = true;
         state.recovery.checkpointAt = nowIso();
+        logFightAction(getActiveFight(), "startTotal");
         persistState({ checkpoint: false });
         renderAll();
         ensureRenderLoop();
@@ -554,6 +615,8 @@
         const totalAutoStarted = enforceExposureLimit(at);
         state.recovery.visibleWasRunning = true;
         state.recovery.checkpointAt = nowIso();
+        logFightAction(getActiveFight(), "startVisible");
+        if (totalAutoStarted) logFightAction(getActiveFight(), "autoTotal");
         persistState({ checkpoint: false });
         renderAll();
         ensureRenderLoop();
@@ -574,6 +637,7 @@
         state.recovery.totalWasRunning = true;
         state.recovery.visibleWasRunning = true;
         state.recovery.checkpointAt = nowIso();
+        logFightAction(getActiveFight(), "startBoth");
         persistState({ checkpoint: false });
         renderAll();
         ensureRenderLoop();
@@ -582,6 +646,7 @@
     function stopVisible() {
         if (!runtime.visibleRunning) return;
         checkpointRuntime({ stopVisible: true });
+        logFightAction(getActiveFight(), "stopVisible");
         persistState({ checkpoint: false });
         renderAll();
     }
@@ -589,6 +654,7 @@
     function stopTotal() {
         if (!runtime.totalRunning) return;
         checkpointRuntime({ stopTotal: true, stopVisible: state.settings.thomasStyle });
+        logFightAction(getActiveFight(), "stopTotal");
         persistState({ checkpoint: false });
         renderAll();
     }
@@ -596,6 +662,7 @@
     function stopAll() {
         if (!runtime.totalRunning && !runtime.visibleRunning) return;
         checkpointRuntime({ stopTotal: true, stopVisible: true });
+        logFightAction(getActiveFight(), "stopAll");
         persistState({ checkpoint: false });
         renderAll();
     }
@@ -630,6 +697,7 @@
         fight.visibleMs = 0;
         fight.status = "pending";
         fight.updatedAt = nowIso();
+        logFightAction(fight, "reset");
         if (wasComplete) {
             fight.revision += 1;
             touchRevision();
@@ -658,6 +726,7 @@
         fight.status = "complete";
         fight.updatedAt = nowIso();
         fight.revision += 1;
+        logFightAction(fight, "save");
         touchRevision();
         persistState({ checkpoint: false });
         scheduleSync();
@@ -1924,6 +1993,7 @@
                     totalMs: timing.totalMs,
                     visibleMs: timing.visibleMs,
                     notes: fight.notes,
+                    log: Array.isArray(fight.log) ? fight.log : [],
                     updatedAt: fight.updatedAt,
                     revision: fight.revision
                 };
@@ -2089,6 +2159,151 @@
         return new Promise((resolve) => window.setTimeout(resolve, ms));
     }
 
+    function openFightHistory() {
+        if (!ensureActiveFight()) return;
+        renderFightHistory();
+        if (!els.fightHistoryDialog.open) els.fightHistoryDialog.showModal();
+    }
+
+    function renderFightHistory() {
+        const fight = getActiveFight();
+        els.fightHistoryList.replaceChildren();
+        if (!fight) return;
+        els.fightHistoryTitle.textContent = `Press history — ${fight.label}`;
+        const entries = Array.isArray(fight.log) ? fight.log : [];
+        if (!entries.length) {
+            const empty = document.createElement("p");
+            empty.className = "form-help";
+            empty.textContent = "No presses recorded for this fight yet. Start a timer and the presses appear here.";
+            els.fightHistoryList.append(empty);
+            return;
+        }
+        entries.slice().reverse().forEach((entry) => {
+            const row = document.createElement("div");
+            row.className = "history-row";
+
+            const meta = document.createElement("div");
+            meta.className = "history-meta";
+            const what = document.createElement("b");
+            what.textContent = FIGHT_LOG_LABELS[entry.action] || entry.action;
+            const when = document.createElement("span");
+            when.textContent = formatFriendlyTime(entry.at);
+            const times = document.createElement("span");
+            times.className = "history-times";
+            times.textContent = `Total ${formatClock(entry.totalMs, false)} · On-screen ${formatClock(entry.visibleMs, false)}`;
+            meta.append(what, when, times);
+
+            const apply = document.createElement("button");
+            apply.type = "button";
+            apply.className = "secondary-button";
+            apply.textContent = "Set fight to this point";
+            apply.addEventListener("click", () => rewindFightToLogEntry(entry.id));
+
+            row.append(meta, apply);
+            els.fightHistoryList.append(row);
+        });
+    }
+
+    function rewindFightToLogEntry(entryId) {
+        const fight = getActiveFight();
+        if (!fight) return;
+        const entry = (fight.log || []).find((item) => item.id === entryId);
+        if (!entry) return;
+        const label = FIGHT_LOG_LABELS[entry.action] || entry.action;
+        const summary = `Total ${formatClock(entry.totalMs, false)}, on-screen ${formatClock(entry.visibleMs, false)}`;
+        if (!window.confirm(`Set ${fight.label} back to "${label}" ${formatFriendlyTime(entry.at)}?\n\n${summary}\n\nAnything timed after that point is discarded.`)) return;
+        checkpointRuntime({ stopTotal: true, stopVisible: true });
+        const timing = constrainedTiming(entry.totalMs, entry.visibleMs);
+        fight.totalMs = timing.totalMs;
+        fight.visibleMs = timing.visibleMs;
+        fight.updatedAt = nowIso();
+        fight.revision += 1;
+        logFightAction(fight, "rewind");
+        runtime = makeRuntime(fight.id);
+        state.recovery.totalWasRunning = false;
+        state.recovery.visibleWasRunning = false;
+        touchRevision();
+        persistState({ checkpoint: false });
+        scheduleSync();
+        renderAll();
+        renderFightHistory();
+        toast(`${fight.label} set back to ${summary}.`, "success", 5000);
+    }
+
+    // Rebuilds local state from the snapshot the bridge stored for this session, so a
+    // pasted ID continues the event on another browser and keeps writing to its sheet.
+    function stateFromSnapshot(snapshot, sessionId) {
+        const thresholds = snapshot.thresholds && typeof snapshot.thresholds === "object" ? snapshot.thresholds : {};
+        return normalizeLoadedState({
+            version: SCHEMA_VERSION,
+            sessionId: cleanText(snapshot.sessionId) || sessionId,
+            revision: snapshot.revision,
+            event: snapshot.event,
+            fights: snapshot.fights,
+            issues: snapshot.issues,
+            settings: {
+                appsScriptUrl: state.settings.appsScriptUrl,
+                syncKey: state.settings.syncKey,
+                autoSync: state.settings.autoSync,
+                thomasStyle: state.settings.thomasStyle,
+                requiredExposurePercent: thresholds.requiredExposurePercent,
+                warningExposurePercent: thresholds.warningExposurePercent
+            },
+            sync: { status: "pending" }
+        });
+    }
+
+    async function resumeSession() {
+        const wanted = cleanText(els.resumeSessionInput.value);
+        els.resumeSessionResult.className = "connection-result";
+        if (!wanted) {
+            els.resumeSessionResult.textContent = "Paste the Session ID you copied from the other browser.";
+            els.resumeSessionResult.classList.add("error");
+            return;
+        }
+        if (wanted === state.sessionId) {
+            els.resumeSessionResult.textContent = "That is already this browser's session.";
+            return;
+        }
+        if (!isValidAppsScriptUrl(state.settings.appsScriptUrl)) {
+            els.resumeSessionResult.textContent = "Add a valid Apps Script /exec URL before resuming.";
+            els.resumeSessionResult.classList.add("error");
+            return;
+        }
+        els.resumeSessionResult.textContent = "Looking up that session…";
+        els.resumeSessionButton.disabled = true;
+        try {
+            const response = await jsonpRequest("snapshot", { sessionId: wanted });
+            if (!response || response.ok !== true || !response.snapshot) {
+                throw new Error((response && response.error) || "No stored session was found for that ID.");
+            }
+            const incoming = stateFromSnapshot(response.snapshot, wanted);
+            const eventName = incoming.event.name || "Untitled event";
+            const confirmed = window.confirm(
+                `Continue “${eventName}” with ${incoming.fights.length} fight(s)?\n\nThis replaces what is currently in this browser. Download a backup first if you need it.`
+            );
+            if (!confirmed) {
+                els.resumeSessionResult.textContent = "Resume cancelled.";
+                return;
+            }
+            checkpointRuntime({ stopTotal: true, stopVisible: true });
+            state = incoming;
+            runtime = makeRuntime(state.activeFightId);
+            persistState({ checkpoint: false });
+            renderAll();
+            els.resumeSessionInput.value = "";
+            els.resumeSessionResult.textContent = `Resumed “${eventName}”. This browser now updates the same Google Sheet.`;
+            els.resumeSessionResult.classList.add("success");
+            toast(`Resumed ${eventName}.`, "success", 6000);
+            scheduleSync({ immediate: true });
+        } catch (error) {
+            els.resumeSessionResult.textContent = error.message || "That session could not be resumed.";
+            els.resumeSessionResult.classList.add("error");
+        } finally {
+            els.resumeSessionButton.disabled = false;
+        }
+    }
+
     function openSettings() {
         els.requiredExposureInput.value = String(state.settings.requiredExposurePercent);
         els.warningExposureInput.value = String(state.settings.warningExposurePercent);
@@ -2098,6 +2313,9 @@
         els.appsScriptUrlInput.value = state.settings.appsScriptUrl;
         els.syncKeyInput.value = state.settings.syncKey;
         els.sessionIdText.textContent = state.sessionId;
+        els.resumeSessionInput.value = "";
+        els.resumeSessionResult.textContent = "";
+        els.resumeSessionResult.className = "connection-result";
         els.connectionResult.textContent = "";
         els.connectionResult.className = "connection-result";
         updateOpenSheetLink();
@@ -2657,7 +2875,7 @@
         const target = event.target;
         if (target instanceof HTMLElement && (target.matches("input, textarea, select, button") || target.isContentEditable)) return;
         const key = event.key.toLowerCase();
-        const recognized = ["1", "2", "w", "q", "r", "c"].includes(key);
+        const recognized = ["1", "2", "w", "q", "r", "c", "h"].includes(key);
         if (!recognized) return;
         event.preventDefault();
         if (key === "1") toggleTotal();
@@ -2665,6 +2883,7 @@
         else if (key === "w") startBoth();
         else if (key === "q") stopAll();
         else if (key === "r") resetDraft();
+        else if (key === "h") openFightHistory();
         else if (key === "c") saveActiveFight(event.shiftKey);
     }
 
@@ -2747,6 +2966,9 @@
                 toast("Could not copy the session ID.", "error");
             }
         });
+        $("resumeSessionButton").addEventListener("click", resumeSession);
+        els.fightHistoryButton.addEventListener("click", openFightHistory);
+        $("closeFightHistoryButton").addEventListener("click", () => els.fightHistoryDialog.close());
         $("deleteSessionButton").addEventListener("click", deleteLocalSession);
         els.settingsForm.addEventListener("submit", (event) => {
             if (event.submitter && event.submitter.value === "cancel") return;

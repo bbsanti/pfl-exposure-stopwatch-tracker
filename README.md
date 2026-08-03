@@ -35,6 +35,7 @@ Refreshing the same event preserves its measured bouts. Choosing a different off
 | `2` | Toggle on-screen; Thomas Style starts total immediately, otherwise total starts at the 100% boundary |
 | `R` | Reset the selected fight after confirmation |
 | `C` | Stop and save the selected fight |
+| `H` | Open the press history for the selected fight |
 | `Shift+C` | Stop, save, and move to the next fight |
 
 The browser checkpoints a running timer every second and after every state change. If the page or browser closes while timing, the most recent checkpoint is restored **paused**, so time while the app was closed is never added.
@@ -52,6 +53,18 @@ The frontend is ready for GitHub Pages. `index.html`, `stopwatch_v2.css`, and `s
 The hosted app namespaces its browser-storage keys by hostname and repository path so multiple GitHub Pages projects do not overwrite one another. The local `file://` entry continues using the original storage key, preserving existing local sessions. Data remains specific to each browser and device; Google Sheets is currently an export/sync destination, not a source used to rebuild the stopwatch on a different device.
 
 The published app deliberately ships the Apps Script `/exec` URL and sync key as `DEFAULT_APPS_SCRIPT_URL` and `DEFAULT_SYNC_KEY` in `stopwatch_v2.js`, so an operator can open the page and pull a fight card with no setup. Because GitHub Pages serves that file to everyone, **both values are public**: anyone who views source can write to the deploying account's Sheets and Drive through the bridge. Rotating the key does not change this while the replacement also ships in the source — the meaningful protections are the deployment's own access settings and the Drive folder it writes into. `google_apps_script.gs` stays in `.gitignore` so the backend copy is never committed. GitHub's setup instructions are available in the [GitHub Pages quickstart](https://docs.github.com/en/pages/quickstart).
+
+### Continue a session in another browser
+
+Every session carries a **Session ID**, shown under **Settings > Session identity** with a **Copy** button and written to the report sheet next to `Session ID` in the header block. Paste that ID into the **Resume** field in another browser (or the same one after clearing storage) to reload the event, its match card, measured fights, press history, and issues, and to keep updating the same Google Sheet rather than starting a second workbook.
+
+Resume reads the snapshot the bridge stored on the session's last sync, so anything measured after that sync but never synced is not part of it. Sync at least once from the original browser before moving. Resuming replaces whatever is currently in the receiving browser, so download a backup there first if it holds anything you need. The bridge keeps one `session_<hash>.json` file per session in the configured Drive folder and rewrites it in place on every sync.
+
+### Press history and mistimed fights
+
+Every timer press on a fight is recorded with the time it happened and the totals the fight held at that moment: starts, stops, the automatic start at the 100% boundary, saves, resets, and earlier rewinds. Open it with **Press history** or `H`.
+
+This is the recovery path for a timer left running by accident. Choose the last press that was correct and the fight is set back to the totals it had at that instant; anything timed after that point is discarded. The adjustment is itself recorded, bumps the fight revision, and syncs to Google Sheets like any other edit. Each fight keeps its most recent 200 presses, oldest dropped first, so a long session cannot bloat the snapshot.
 
 ### Exposure alerts and pace balance
 

@@ -112,6 +112,7 @@
                 <button class="control-button" id="resetDraftButton" type="button"><kbd>R</kbd><span>Reset draft</span></button>
                 <button class="control-button save" id="saveFightButton" type="button"><kbd>C</kbd><span>Save fight</span></button>
                 <button class="control-button next" id="saveNextButton" type="button"><kbd>⇧C</kbd><span>Save &amp; next</span></button>
+                <button class="control-button" id="fightHistoryButton" type="button"><kbd>H</kbd><span>Press history</span></button>
             </div>
 
             <div class="workflow-note" id="workflowNote" role="status" aria-live="polite">
@@ -311,6 +312,19 @@
         </form>
     </dialog>
 
+    <dialog id="fightHistoryDialog" class="app-dialog">
+        <div class="dialog-shell">
+            <header class="dialog-header">
+                <div><span class="eyebrow">Recover a mistimed fight</span><h2 id="fightHistoryTitle">Press history</h2></div>
+                <button class="icon-button close-button" id="closeFightHistoryButton" type="button" aria-label="Close">&times;</button>
+            </header>
+            <div class="dialog-body">
+                <p class="form-help">Every timer press for this fight, newest first. If a timer was left running, choose the last press that was correct and the fight is set back to the totals it had at that moment.</p>
+                <div class="history-list" id="fightHistoryList"></div>
+            </div>
+        </div>
+    </dialog>
+
     <dialog id="settingsDialog" class="app-dialog">
         <form method="dialog" class="dialog-shell" id="settingsForm">
             <header class="dialog-header">
@@ -353,6 +367,9 @@
                     <h3>Session identity</h3>
                     <p class="form-help">Used to update the same report instead of creating duplicates.</p>
                     <div class="session-id-row"><code id="sessionIdText"></code><button class="small-button" id="copySessionIdButton" type="button">Copy</button></div>
+                    <p class="form-help">Copy this ID to continue the same event in another browser or after clearing storage. Pasting it below reloads the fights from the last sync and keeps writing to the same Google Sheet.</p>
+                    <div class="session-id-row"><input id="resumeSessionInput" type="text" placeholder="Paste a Session ID" autocomplete="off" spellcheck="false"><button class="small-button" id="resumeSessionButton" type="button">Resume</button></div>
+                    <p class="connection-result" id="resumeSessionResult" role="status" aria-live="polite"></p>
                 </section>
                 <section class="settings-section danger-zone">
                     <h3>Start over</h3>
