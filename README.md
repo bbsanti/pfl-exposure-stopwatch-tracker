@@ -25,7 +25,7 @@ Refreshing the same event preserves its measured bouts. Choosing a different off
 
 ## Timing model and hotkeys
 
-`Total eligible` is the full window in which the partner should appear. By default, the Total eligible and On-screen controls start and stop independently. Settings includes an optional **Thomas Style** toggle: when enabled, starting On-screen also starts Total eligible, and stopping Total eligible also stops On-screen. Starting Total alone and stopping On-screen alone remain independent. In either mode, if On-screen reaches the 100% boundary while Total eligible is paused, Total eligible starts automatically and both timers advance together, so a fight and the event total never exceed 100% exposure. `Not visible` is total minus on-screen.
+`Total eligible` is the full window in which the partner should appear. **Thomas Style** is on by default: starting On-screen also starts Total eligible, and stopping Total eligible also stops On-screen. Turn the toggle off in Settings to make the two controls start and stop independently. Starting Total alone and stopping On-screen alone remain independent. In either mode, if On-screen reaches the 100% boundary while Total eligible is paused, Total eligible starts automatically and both timers advance together, so a fight and the event total never exceed 100% exposure. `Not visible` is total minus on-screen.
 
 | Key | Action |
 | --- | --- |
@@ -47,11 +47,11 @@ The frontend is ready for GitHub Pages. `index.html`, `stopwatch_v2.css`, and `s
 2. Create a new public GitHub repository and commit this folder. Review the staged files before pushing; the public app should contain `index.html`, `stopwatch_v2.css`, `stopwatch_v2.js`, `.nojekyll`, `.gitignore`, and optionally this README.
 3. In the repository, open **Settings > Pages**, choose **Deploy from a branch**, then publish the root of `main`.
 4. Open `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/`.
-5. Choose **Restore backup**, then enter the Apps Script sync key in **Settings** and run **Test connection**. Backups intentionally exclude that private key.
+5. Choose **Restore backup** to carry an earlier session across. The Apps Script URL and sync key arrive prefilled from the published defaults, so **Test connection** should succeed without typing anything. Backups still exclude the key, and a restored backup falls back to the published default.
 
 The hosted app namespaces its browser-storage keys by hostname and repository path so multiple GitHub Pages projects do not overwrite one another. The local `file://` entry continues using the original storage key, preserving existing local sessions. Data remains specific to each browser and device; Google Sheets is currently an export/sync destination, not a source used to rebuild the stopwatch on a different device.
 
-Do not hard-code the Apps Script URL or sync key into the public source, and do not remove `google_apps_script.gs` from `.gitignore` if your local copy contains live configuration. GitHub's setup instructions are available in the [GitHub Pages quickstart](https://docs.github.com/en/pages/quickstart).
+The published app deliberately ships the Apps Script `/exec` URL and sync key as `DEFAULT_APPS_SCRIPT_URL` and `DEFAULT_SYNC_KEY` in `stopwatch_v2.js`, so an operator can open the page and pull a fight card with no setup. Because GitHub Pages serves that file to everyone, **both values are public**: anyone who views source can write to the deploying account's Sheets and Drive through the bridge. Rotating the key does not change this while the replacement also ships in the source — the meaningful protections are the deployment's own access settings and the Drive folder it writes into. `google_apps_script.gs` stays in `.gitignore` so the backend copy is never committed. GitHub's setup instructions are available in the [GitHub Pages quickstart](https://docs.github.com/en/pages/quickstart).
 
 ### Exposure alerts and pace balance
 
@@ -61,7 +61,7 @@ Because future fight duration and exposure cannot be predicted, the summary repo
 
 ## Connect Google Sheets
 
-The HTML never contains Google credentials. A small Apps Script web app performs the authorized write:
+A small Apps Script web app performs the authorized write, so no Google account credentials ever reach the browser. The published frontend does carry the `/exec` URL and sync key as defaults, which are public — see the GitHub Pages section above.
 
 1. Go to [Google Apps Script](https://script.google.com/) and create a project.
 2. Replace the starter code with the full contents of `google_apps_script.gs`.
@@ -69,7 +69,7 @@ The HTML never contains Google credentials. A small Apps Script web app performs
 4. Choose **Deploy > New deployment > Web app**.
 5. Set **Execute as** to yourself and grant access only to the intended users. Deploy and authorize the requested Sheets/Drive and external-request access.
 6. Copy the deployed URL ending in `/exec`.
-7. In the tracker, open **Settings**, paste the URL and the same sync key, then choose **Test connection** and **Save settings**.
+7. In the tracker, open **Settings**, paste the URL and the same sync key, then choose **Test connection** and **Save settings**. Skip this when `DEFAULT_APPS_SCRIPT_URL` and `DEFAULT_SYNC_KEY` in `stopwatch_v2.js` already point at your deployment; update those constants instead and both fields prefill on every fresh load.
 
 If adding `FOLDER_ID` to an existing deployment produces a Drive authorization error, select `authorizeDriveAccess` in the Apps Script function dropdown and run it using the same Google account that deployed the web app. On the permission screen, allow the requested Google Drive access, then run the helper again if the first execution stopped at the permission prompt. The helper creates a temporary test file, verifies it can move that file into the configured folder, and immediately trashes it. After it logs `Full Drive access authorized`, retry **Sync now** in the tracker. The authorization grant alone does not require a new deployment; publish a new deployment version only when the web-app code itself changed.
 
@@ -77,7 +77,7 @@ Every explicit fight save, edit, match-card change, or issue change sends an ide
 
 Report workbooks use the name `MM.DD.YY_PFL_EventName_Exposure_Report` (for example, `06.27.26_PFL_SanDiego_Exposure_Report`). Their three tabs are named exactly `Exposure_Report`, `Issues`, and `Email_Copy`. `Email_Copy` contains a ready-to-paste event exposure summary in column A, with blank rows between measured fights. Previously created app-owned workbooks and recognizable legacy report tabs are migrated on their next successful sync. If a remembered workbook contains an incompatible legacy tab, the app leaves it untouched, forgets its saved ID, and creates a fresh report instead. Moving a remembered report workbook to Trash has the same reset effect. Because those tab names are fixed, leave `CONFIG.SPREADSHEET_ID` blank when tracking separate events unless the configured workbook is dedicated to one event.
 
-Keep the `/exec` URL and sync key private. If you edit the Apps Script code later, create a new deployment version so the public `/exec` endpoint receives the update. This is especially important when adding the event browser to an older deployment: the existing `/exec` URL will not expose the new `events` action until a new version is published.
+The `/exec` URL and sync key are public whenever they ship in the published frontend; keep them private only if you remove those defaults. If you edit the Apps Script code later, create a new deployment version so the public `/exec` endpoint receives the update. This is especially important when adding the event browser to an older deployment: the existing `/exec` URL will not expose the new `events` action until a new version is published.
 
 ## Finished output and backups
 

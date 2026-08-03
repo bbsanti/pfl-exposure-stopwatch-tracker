@@ -19,6 +19,12 @@
     const MAX_PDF_UPLOAD_BYTES = 5 * 1024 * 1024;
     const DEFAULT_REQUIRED_EXPOSURE_PERCENT = 65;
     const DEFAULT_WARNING_EXPOSURE_PERCENT = 72;
+    // Shipped so an operator can open the page and pull a fight card with no setup.
+    // These are served to every visitor of the public site and are readable in page
+    // source; the bridge is only as private as this key.
+    const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxBQyubalDVthVErzb37bHmTz-B1Aew05Lv3hUDSWCTJvbWTg0FK4LrZ7SF5pIwUOITwQ/exec";
+    const DEFAULT_SYNC_KEY = "PFL2021!PFL2021!";
+    const DEFAULT_THOMAS_STYLE = true;
 
     const $ = (id) => document.getElementById(id);
     const els = {
@@ -206,15 +212,15 @@
             activeFightId: null,
             issues: [],
             settings: {
-                appsScriptUrl: "",
-                syncKey: "",
+                appsScriptUrl: DEFAULT_APPS_SCRIPT_URL,
+                syncKey: DEFAULT_SYNC_KEY,
                 autoSync: true,
-                thomasStyle: false,
+                thomasStyle: DEFAULT_THOMAS_STYLE,
                 requiredExposurePercent: DEFAULT_REQUIRED_EXPOSURE_PERCENT,
                 warningExposurePercent: DEFAULT_WARNING_EXPOSURE_PERCENT
             },
             sync: {
-                status: "unconfigured",
+                status: "pending",
                 lastAttempt: "",
                 lastSuccess: "",
                 sheetUrl: "",
@@ -307,15 +313,15 @@
             activeFightId,
             issues: Array.isArray(raw.issues) ? raw.issues.map(normalizeIssue).filter((issue) => issue.text) : [],
             settings: {
-                appsScriptUrl: cleanText(settings.appsScriptUrl),
-                syncKey: cleanText(settings.syncKey),
+                appsScriptUrl: cleanText(settings.appsScriptUrl) || DEFAULT_APPS_SCRIPT_URL,
+                syncKey: cleanText(settings.syncKey) || DEFAULT_SYNC_KEY,
                 autoSync: settings.autoSync !== false,
-                thomasStyle: settings.thomasStyle === true,
+                thomasStyle: typeof settings.thomasStyle === "boolean" ? settings.thomasStyle : DEFAULT_THOMAS_STYLE,
                 requiredExposurePercent: thresholds.requiredExposurePercent,
                 warningExposurePercent: thresholds.warningExposurePercent
             },
             sync: {
-                status: cleanText(sync.status) || (settings.appsScriptUrl ? "pending" : "unconfigured"),
+                status: cleanText(sync.status) || "pending",
                 lastAttempt: cleanText(sync.lastAttempt),
                 lastSuccess: cleanText(sync.lastSuccess),
                 sheetUrl: cleanText(sync.sheetUrl),
