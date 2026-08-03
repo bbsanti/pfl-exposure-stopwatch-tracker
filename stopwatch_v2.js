@@ -138,6 +138,7 @@
         fightHistoryButton: $("fightHistoryButton"),
         fightHistoryDialog: $("fightHistoryDialog"),
         fightHistoryTitle: $("fightHistoryTitle"),
+        fightHistorySelect: $("fightHistorySelect"),
         fightHistoryList: $("fightHistoryList"),
         openSheetLink: $("openSheetLink"),
         reportDialog: $("reportDialog"),
@@ -159,6 +160,7 @@
     let pflEventsRequestId = 0;
     let pflCardRequestId = 0;
     let editingFightId = null;
+    let historyFightId = null;
     let editingIssueId = null;
     let renderFrame = null;
     let pdfExporterPromise = null;
@@ -1107,7 +1109,12 @@
             editButton.className = "row-action";
             editButton.textContent = "Edit";
             editButton.addEventListener("click", () => openEditFight(fight.id));
-            actionCell.append(editButton);
+            const historyButton = document.createElement("button");
+            historyButton.type = "button";
+            historyButton.className = "row-action";
+            historyButton.textContent = "History";
+            historyButton.addEventListener("click", () => openFightHistory(fight.id));
+            actionCell.append(editButton, historyButton);
             row.append(actionCell);
             els.resultsBody.append(row);
         });
@@ -2159,17 +2166,42 @@
         return new Promise((resolve) => window.setTimeout(resolve, ms));
     }
 
-    function openFightHistory() {
-        if (!ensureActiveFight()) return;
+    function getHistoryFight() {
+        return state.fights.find((fight) => fight.id === historyFightId) || null;
+    }
+
+    function openFightHistory(fightId) {
+        if (!state.fights.length) {
+            ensureActiveFight();
+            return;
+        }
+        const wanted = cleanText(fightId);
+        historyFightId = state.fights.some((fight) => fight.id === wanted)
+            ? wanted
+            : (state.activeFightId || state.fights[0].id);
+        renderFightHistorySelect();
         renderFightHistory();
         if (!els.fightHistoryDialog.open) els.fightHistoryDialog.showModal();
     }
 
+    function renderFightHistorySelect() {
+        els.fightHistorySelect.replaceChildren();
+        state.fights.forEach((fight, index) => {
+            const option = document.createElement("option");
+            option.value = fight.id;
+            const count = Array.isArray(fight.log) ? fight.log.length : 0;
+            option.textContent = `${index + 1}. ${fight.label} (${count} press${count === 1 ? "" : "es"})`;
+            if (fight.id === historyFightId) option.selected = true;
+            els.fightHistorySelect.append(option);
+        });
+    }
+
     function renderFightHistory() {
-        const fight = getActiveFight();
+        const fight = getHistoryFight();
         els.fightHistoryList.replaceChildren();
         if (!fight) return;
-        els.fightHistoryTitle.textContent = `Press history — ${fight.label}`;
+        const suffix = fight.id === state.activeFightId ? " (selected fight)" : ` (${fight.status})`;
+        els.fightHistoryTitle.textContent = `Press history — ${fight.label}${suffix}`;
         const entries = Array.isArray(fight.log) ? fight.log : [];
         if (!entries.length) {
             const empty = document.createElement("p");
@@ -2205,27 +2237,33 @@
     }
 
     function rewindFightToLogEntry(entryId) {
-        const fight = getActiveFight();
+        const fight = getHistoryFight();
         if (!fight) return;
         const entry = (fight.log || []).find((item) => item.id === entryId);
         if (!entry) return;
         const label = FIGHT_LOG_LABELS[entry.action] || entry.action;
         const summary = `Total ${formatClock(entry.totalMs, false)}, on-screen ${formatClock(entry.visibleMs, false)}`;
         if (!window.confirm(`Set ${fight.label} back to "${label}" ${formatFriendlyTime(entry.at)}?\n\n${summary}\n\nAnything timed after that point is discarded.`)) return;
-        checkpointRuntime({ stopTotal: true, stopVisible: true });
+        // Only the selected fight owns the running timers; correcting an already saved
+        // fight must leave the live runtime alone.
+        const isActive = fight.id === state.activeFightId;
+        if (isActive) checkpointRuntime({ stopTotal: true, stopVisible: true });
         const timing = constrainedTiming(entry.totalMs, entry.visibleMs);
         fight.totalMs = timing.totalMs;
         fight.visibleMs = timing.visibleMs;
         fight.updatedAt = nowIso();
         fight.revision += 1;
         logFightAction(fight, "rewind");
-        runtime = makeRuntime(fight.id);
-        state.recovery.totalWasRunning = false;
-        state.recovery.visibleWasRunning = false;
+        if (isActive) {
+            runtime = makeRuntime(fight.id);
+            state.recovery.totalWasRunning = false;
+            state.recovery.visibleWasRunning = false;
+        }
         touchRevision();
         persistState({ checkpoint: false });
         scheduleSync();
         renderAll();
+        renderFightHistorySelect();
         renderFightHistory();
         toast(`${fight.label} set back to ${summary}.`, "success", 5000);
     }
@@ -2967,7 +3005,11 @@
             }
         });
         $("resumeSessionButton").addEventListener("click", resumeSession);
-        els.fightHistoryButton.addEventListener("click", openFightHistory);
+        els.fightHistoryButton.addEventListener("click", () => openFightHistory());
+        els.fightHistorySelect.addEventListener("change", () => {
+            historyFightId = els.fightHistorySelect.value;
+            renderFightHistory();
+        });
         $("closeFightHistoryButton").addEventListener("click", () => els.fightHistoryDialog.close());
         $("deleteSessionButton").addEventListener("click", deleteLocalSession);
         els.settingsForm.addEventListener("submit", (event) => {

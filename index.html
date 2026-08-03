@@ -319,7 +319,8 @@
                 <button class="icon-button close-button" id="closeFightHistoryButton" type="button" aria-label="Close">&times;</button>
             </header>
             <div class="dialog-body">
-                <p class="form-help">Every timer press for this fight, newest first. If a timer was left running, choose the last press that was correct and the fight is set back to the totals it had at that moment.</p>
+                <label class="stacked-label"><span>Fight</span><select id="fightHistorySelect"></select></label>
+                <p class="form-help">Every timer press for the selected fight, newest first. If a timer was left running, choose the last press that was correct and the fight is set back to the totals it had at that moment.</p>
                 <div class="history-list" id="fightHistoryList"></div>
             </div>
         </div>
