@@ -64,7 +64,7 @@ Resume reads the snapshot the bridge stored on the session's last sync, so anyth
 
 Every timer press on a fight is recorded with the time it happened and the totals the fight held at that moment: starts, stops, the automatic start at the 100% boundary, saves, resets, and earlier rewinds. Open it with **Press history** or `H` for the selected fight, or **History** on any row of the results table. A picker inside the dialog switches between fights, so the history of an already saved fight stays available for the whole event.
 
-This is the recovery path for a timer left running by accident. Choose the last press that was correct and the fight is set back to the totals it had at that instant; anything timed after that point is discarded. Correcting a saved fight leaves the running timers untouched, so a fix made mid-event does not disturb the fight currently being measured. The adjustment is itself recorded, bumps the fight revision, and syncs to Google Sheets like any other edit. Each fight keeps its most recent 200 presses, oldest dropped first, so a long session cannot bloat the snapshot.
+This is the recovery path for a timer left running by accident. Choose the last press that was correct and the fight is set back to the totals it had at that instant; anything timed after that point is discarded. Correcting a saved fight leaves the running timers untouched, so a fix made mid-event does not disturb the fight currently being measured. The adjustment is itself recorded, bumps the fight revision, and syncs to Google Sheets like any other edit. Each fight keeps its most recent 50 presses, oldest dropped first, so a long event cannot grow the snapshot to a size that slows live syncing.
 
 ### Exposure alerts and pace balance
 

@@ -25,7 +25,7 @@
     const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxBQyubalDVthVErzb37bHmTz-B1Aew05Lv3hUDSWCTJvbWTg0FK4LrZ7SF5pIwUOITwQ/exec";
     const DEFAULT_SYNC_KEY = "PFL2021!PFL2021!";
     const DEFAULT_THOMAS_STYLE = true;
-    const MAX_FIGHT_LOG_ENTRIES = 200;
+    const MAX_FIGHT_LOG_ENTRIES = 50;
     const FIGHT_LOG_LABELS = {
         startTotal: "Started total eligible",
         startVisible: "Started on-screen",
@@ -303,8 +303,8 @@
                     id: cleanText(item && item.id) || newId("log"),
                     at,
                     action,
-                    totalMs: timing.totalMs,
-                    visibleMs: timing.visibleMs
+                    totalMs: Math.round(timing.totalMs),
+                    visibleMs: Math.round(timing.visibleMs)
                 };
             })
             .filter(Boolean);
@@ -321,8 +321,10 @@
             id: newId("log"),
             at: nowIso(),
             action,
-            totalMs: timing.totalMs,
-            visibleMs: timing.visibleMs
+            // Whole milliseconds only. Sub-millisecond precision is meaningless for a
+            // recovery point and the raw floats roughly double each entry on the wire.
+            totalMs: Math.round(timing.totalMs),
+            visibleMs: Math.round(timing.visibleMs)
         });
         if (fight.log.length > MAX_FIGHT_LOG_ENTRIES) {
             fight.log.splice(0, fight.log.length - MAX_FIGHT_LOG_ENTRIES);
