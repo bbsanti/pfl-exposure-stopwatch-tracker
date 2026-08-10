@@ -2127,14 +2127,20 @@
         renderSyncStatus();
 
         try {
-            await fetch(state.settings.appsScriptUrl, {
+            const body = JSON.stringify(payload);
+            // fetch rejects keepalive requests whose body exceeds 64 KB with a bare
+            // "Failed to fetch". Press history can push a full snapshot past that, so
+            // keepalive is kept only for payloads small enough to qualify — it matters
+            // for a send started as the page unloads, not for a routine sync.
+            const request = {
                 method: "POST",
                 mode: "no-cors",
                 cache: "no-store",
-                keepalive: true,
                 headers: { "Content-Type": "text/plain;charset=UTF-8" },
-                body: JSON.stringify(payload)
-            });
+                body
+            };
+            if (body.length < 50000) request.keepalive = true;
+            await fetch(state.settings.appsScriptUrl, request);
             if (state.sessionId !== expectedSessionId) return;
             state.sync.status = "sent";
             persistState({ checkpoint: false });
