@@ -2291,8 +2291,17 @@
         });
     }
 
+    // Accepts a bare ID or anything containing one. Copying the Session ID out of the
+    // report sheet easily picks up the label cell too, and a pasted "Session ID
+    // session_abc..." is otherwise sent verbatim and matches nothing.
+    function extractSessionId(text) {
+        const cleaned = cleanText(text);
+        const match = cleaned.match(/session_[A-Za-z0-9_-]+/);
+        return match ? match[0] : cleaned;
+    }
+
     async function resumeSession() {
-        const wanted = cleanText(els.resumeSessionInput.value);
+        const wanted = extractSessionId(els.resumeSessionInput.value);
         els.resumeSessionResult.className = "connection-result";
         if (!wanted) {
             els.resumeSessionResult.textContent = "Paste the Session ID you copied from the other browser.";
@@ -2308,12 +2317,13 @@
             els.resumeSessionResult.classList.add("error");
             return;
         }
-        els.resumeSessionResult.textContent = "Looking up that session…";
+        els.resumeSessionResult.textContent = `Looking up ${wanted}…`;
         els.resumeSessionButton.disabled = true;
         try {
             const response = await jsonpRequest("snapshot", { sessionId: wanted });
             if (!response || response.ok !== true || !response.snapshot) {
-                throw new Error((response && response.error) || "No stored session was found for that ID.");
+                const detail = (response && response.error) || "No stored session was found for that ID.";
+                throw new Error(`${detail} Looked up: ${wanted}`);
             }
             const incoming = stateFromSnapshot(response.snapshot, wanted);
             const eventName = incoming.event.name || "Untitled event";
